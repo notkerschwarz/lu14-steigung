@@ -728,7 +728,7 @@ function makeAB(){
   try{doc.save(fn);msg.textContent='Fertig: '+fn+' (Blatt-Nr. '+seed+')';}catch(e){msg.textContent='Die PDF konnte hier nicht gespeichert werden. Öffne die Lernseite in einem normalen Browserfenster.';}
 }
 function route(){
-  let h=(location.hash||'').slice(1);if(!S[h]&&h!=='test'&&h!=='ab')h='lernziele';
+  let h=(location.hash||'').slice(1);const OLD={t0:'s1',t1:'s2',t2:'s4',t3:'s5',t4:'s6'};if(OLD[h]){history.replaceState(null,'','#'+OLD[h]);h=OLD[h]}if(!S[h]&&h!=='test'&&h!=='ab')h='lernziele';
   nav(h);if(h==='lernziele')viewStart();else if(h==='test')viewTest();else if(h==='ab')viewAB();else viewSec(h);
   $('#side').classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');window.scrollTo(0,0);
 }
