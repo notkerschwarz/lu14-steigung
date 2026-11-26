@@ -137,6 +137,15 @@ table.t th{background:var(--chip)}
   .match{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.langsw{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.langsw>span{font-weight:700;font-size:.9rem;color:var(--muted)}
+.langsw .btn{padding:6px 12px;font-size:.9rem}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:.88rem;font-weight:600;border:none;background:none;color:var(--muted);padding:6px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--band);color:var(--band-fg)}
+.seg button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 </style>
 </head>
 <body>
@@ -407,13 +416,98 @@ function msg(el,ok,x){
   f.innerHTML='<div class="fb '+(ok?'ok':'bad')+'"><b>'+(ok?'Richtig!':'Noch nicht ganz.')+'</b>'+extra+' '+(x.e?esc(x.e):'')+'</div>';
   return ok;
 }
+/* ---------- Einfache Sprache und Vorlesen (gleich wie Lernseite Imperialismus) ---------- */
+let EASY=false;try{EASY=localStorage.getItem(LS+'-easy')==='1'}catch(e){}
+try{speechSynthesis.getVoices()}catch(e){}
+function thHead(has){
+  return '<div class="langsw">'+(has?'<span>Theorie:</span><div class="seg"><button type="button" data-lang="n" class="'+(EASY?'':'on')+'">Normal</button><button type="button" data-lang="e" class="'+(EASY?'on':'')+'">Einfache Sprache</button></div>':'')+('speechSynthesis' in window?'<button class="btn sec" id="speak" type="button">🔊 Vorlesen</button>':'')+'</div>';
+}
+/* Zeichen so umschreiben, dass die Sprachausgabe sie richtig vorliest */
+const UNIT={mm:'Milli',cm:'Zenti',dm:'Dezi',m:''};
+function sayFix(t){
+  return t
+    .replace(/(^|[^A-Za-zÄÖÜäöü])(mm|cm|dm|m)²/g,(a,p,u)=>p+(UNIT[u]?' Quadrat'+UNIT[u].toLowerCase()+'meter':' Quadratmeter'))
+    .replace(/(^|[^A-Za-zÄÖÜäöü])(mm|cm|dm|m)³/g,(a,p,u)=>p+(UNIT[u]?' Kubik'+UNIT[u].toLowerCase()+'meter':' Kubikmeter'))
+    .replace(/µm/g,' Mikrometer').replace(/\bkJ\b/g,'Kilojoule').replace(/\bkcal\b/g,'Kilokalorien')
+    .replace(/²/g,' hoch 2').replace(/³/g,' hoch 3').replace(/₁/g,' 1').replace(/₂/g,' 2')
+    .replace(/(\d)\s*\/\s*(\d)/g,'$1 durch $2')
+    .replace(/\s:\s/g,' geteilt durch ')
+    .replace(/[·×]/g,' mal ').replace(/≈/g,' ungefähr ').replace(/−/g,' minus ').replace(/=/g,' gleich ')
+    .replace(/→/g,', ').replace(/\|/g,' und ').replace(/π/g,' Pi ').replace(/%/g,' Prozent')
+    .replace(/\s+/g,' ');
+}
+function speakStop(){try{speechSynthesis.cancel()}catch(e){}const b=document.getElementById('speak');if(b)b.textContent='🔊 Vorlesen'}
+function speakToggle(el,btn){
+  if(speechSynthesis.speaking||speechSynthesis.pending){speakStop();return}
+  const c=el.cloneNode(true);c.querySelectorAll('svg,.cap,a.btn,script,style,.flow i').forEach(x=>x.remove());
+  c.querySelectorAll('h3,p,li,td,th,div.merk,div.formel,tr,.flow span,.fn2,.fo').forEach(x=>x.append(' . '));
+  const txt=sayFix(c.textContent).replace(/(\s\.){2,}/g,' .').replace(/«|»/g,'');
+  const parts=txt.match(/[^.!?:]+[.!?:]+|[^.!?:]+$/g)||[];
+  const vs=speechSynthesis.getVoices();const v=vs.find(x=>/de-CH/i.test(x.lang))||vs.find(x=>/^de/i.test(x.lang));
+  parts.map(t=>t.trim()).filter(t=>t.replace(/[.\s]/g,'').length).forEach((t,i,a)=>{const u=new SpeechSynthesisUtterance(t);u.lang=v?v.lang:'de-DE';if(v)u.voice=v;u.rate=.95;if(i===a.length-1)u.onend=speakStop;speechSynthesis.speak(u)});
+  btn.textContent='⏹ Stopp';
+}
+function bindTheory(h){
+  const body=$('#thbody');if(!body)return;
+  const sp=$('#speak');if(sp)sp.addEventListener('click',()=>speakToggle(body,sp));
+  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{speakStop();EASY=b.dataset.lang==='e';try{localStorage.setItem(LS+'-easy',EASY?'1':'0')}catch(e){}document.querySelectorAll('[data-lang]').forEach(x=>x.classList.toggle('on',x===b));body.innerHTML=thSrc(h,EASY)}));
+}
+/* Vorlesen stoppen, wenn man das Register wechselt */
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.tabs button,[data-go]'))speakStop()},true);
+window.addEventListener('pagehide',speakStop);
+/* Theorie in einfacher Sprache: kürzere Sätze, nur das Wichtigste */
+T.t0.easy=`<p>Steigungen gibt man meistens in <b>Prozent</b> an. Prozent heisst «von hundert».</p>
+<ul><li><b>Bruch → Dezimalzahl:</b> Rechne die obere Zahl geteilt durch die untere Zahl. Beispiel: 1/4 = 1 : 4 = 0,25</li>
+<li><b>Dezimalzahl → Prozent:</b> Rechne mal 100. Beispiel: 0,25 · 100 = 25 %</li>
+<li><b>Prozent → Dezimalzahl:</b> Rechne geteilt durch 100. Beispiel: 12 % = 0,12</li></ul>
+<div class="tblwrap"><table class="t"><tr><th>Bruch</th><th>Dezimalzahl</th><th>Prozent</th></tr>
+<tr><td>1/2</td><td>0,5</td><td>50 %</td></tr><tr><td>1/4</td><td>0,25</td><td>25 %</td></tr><tr><td>3/4</td><td>0,75</td><td>75 %</td></tr><tr><td>1/10</td><td>0,1</td><td>10 %</td></tr></table></div>
+<div class="merk">Mehr als 100 % ist möglich: 150 % = 1,5.</div>`;
+
+T.t1.easy=`<p>Die <b>Steigung</b> sagt mit einer Zahl, <b>wie steil</b> etwas ist. Zum Beispiel eine Strasse, eine Rampe oder eine Skipiste.</p>
+<p>Man braucht dafür zwei Längen:</p>
+<ul><li>den <b>Höhenunterschied</b>: Wie viel geht es nach oben?</li>
+<li>die <b>horizontale Länge</b>: Wie weit geht es geradeaus? Man misst sie waagrecht, wie auf einer Landkarte. Es ist <b>nicht</b> die schräge Strasse.</li></ul>
+<div class="fig">${SIGN}<div class="cap">12 % heisst: Auf 100 m horizontaler Länge steigt die Strasse um 12 m.</div></div>
+<ul><li><b>Steigung:</b> Es geht aufwärts.</li><li><b>Gefälle:</b> Es geht abwärts.</li></ul>
+<p><b>Durchschnittliche Steigung:</b> Nimm den ganzen Höhenunterschied und die ganze horizontale Länge. Beispiel: 70 m : 500 m = 0,14 = 14 %</p>
+<p><b>Maximale Steigung:</b> So steil ist das steilste Stück.</p>
+<div class="merk">Rechne den Durchschnitt immer mit den ganzen Längen. Nimm nicht den Mittelwert der Prozente.</div>`;
+
+T.t2.easy=`<div class="fig">${WEDGE}</div>
+<div class="formel">Steigung m = Höhenunterschied : horizontale Länge</div>
+<p><b>Wichtig:</b> Beide Längen müssen die <b>gleiche Einheit</b> haben, zum Beispiel beide in m.</p>
+<p><b>Beispiel:</b> 3 m : 12 m = 0,25 = 25 %</p>
+<div class="tblwrap"><table class="t"><tr><th>Gesucht</th><th>So rechnest du</th><th>Beispiel</th></tr>
+<tr><td>Steigung m</td><td>Höhe : horizontale Länge</td><td>3 m : 12 m = 0,25 = 25 %</td></tr>
+<tr><td>Höhenunterschied</td><td>m · horizontale Länge</td><td>0,08 · 250 m = 20 m</td></tr>
+<tr><td>horizontale Länge</td><td>Höhe : m</td><td>5 m : 0,25 = 20 m</td></tr></table></div>
+<div class="merk">100 % heisst: Der Höhenunterschied und die horizontale Länge sind gleich lang.</div>`;
+
+T.t3.easy=`<p>Auch eine <b>Gerade</b> hat eine Steigung. Du findest sie mit einem <b>Steigungsdreieck</b>:</p>
+<ol><li>Starte auf einem Punkt der Geraden.</li><li>Geh nach <b>rechts</b>.</li><li>Geh nach <b>oben</b> oder <b>unten</b>, bis du wieder auf der Geraden bist.</li></ol>
+<div class="fig">${ks({xmin:-1,xmax:7,ymin:-1,ymax:5,line:[0.5,1],tri:[0,4],eq:'y = 0,5x + 1',label:'Gerade mit Steigungsdreieck: 4 nach rechts, 2 nach oben'})}<div class="cap">4 nach rechts, 2 nach oben → m = 2 : 4 = 0,5</div></div>
+<div class="formel">m = (nach oben oder unten) : (nach rechts)</div>
+<ul><li>Die Gerade <b>steigt</b>: m ist positiv.</li><li>Die Gerade <b>fällt</b>: m ist negativ, also mit Minus.</li><li>Die Gerade ist <b>waagrecht</b>: m = 0.</li></ul>
+<div class="merk">Lege die Ecken vom Steigungsdreieck genau auf die Kreuzungen der Häuschen. Dann kannst du genau ablesen.</div>`;
+
+T.t4.easy=`<p>Jede Gerade hat eine <b>Gleichung</b>:</p>
+<div class="formel">y = m · x + q</div>
+<ul><li><b>m</b> ist die Steigung.</li><li><b>q</b> sagt, wo die Gerade die y-Achse schneidet.</li></ul>
+<p><b>So zeichnest du die Gerade:</b></p>
+<ol><li>Setze einen Punkt bei q auf der y-Achse.</li><li>Zeichne das Steigungsdreieck. Bei m = −0,5 heisst das: 2 nach rechts, 1 nach unten.</li><li>Verbinde die Punkte mit dem Lineal.</li></ol>
+<div class="fig">${ks({xmin:-1,xmax:7,ymin:-2,ymax:4,line:[-0.5,2],tri:[0,2],eq:'y = −0,5x + 2',label:'Gerade y gleich minus 0,5 x plus 2 mit Steigungsdreieck'})}<div class="cap">Start bei (0|2), dann 2 nach rechts, 1 nach unten.</div></div>
+<p><b>Gleichung finden:</b> Lies q auf der y-Achse ab. Bestimme m mit einem Steigungsdreieck. Setze beides in y = m · x + q ein.</p>
+<div class="merk">Parallele Geraden haben die gleiche Steigung m.</div>`;
+function thSrc(h,e){const o=T[h];return e&&o.easy?o.easy:o.theory}
+
 function viewTopic(k){
   const tp=T[k];const gs=GOALS.filter(g=>g[2]===k);
   const goalsHtml=gs.length?gs.map(([n,lv,,tx])=>'<div><span class="stars">'+lv+'</span> '+n+'. Ich kann '+esc(tx)+'</div>').join(''):'<div>'+esc(tp.pre)+'</div>';
   $('#main').innerHTML=`<h2>${k==='t0'?'':tp.nr+' '}${tp.title}</h2><p class="lead">${gs.length?'Lernziele '+gs.map(g=>g[0]).join(', '):'Grundlage für die ganze LU 14'}</p>
   <div class="box goalbox"><div class="goals">${goalsHtml}</div><div class="lvh">Dazu in LearningView</div><div class="lv">${tp.lv.map(t=>'<span>'+esc(t)+'</span>').join('')}</div></div>
   <div class="tabs" role="tablist"><button class="on" data-tab="th">Theorie</button><button data-tab="ex">Übungen (${tp.ex.length})</button><button data-tab="wr">Auftrag fürs Übungsheft</button></div>
-  <section id="th" class="box theory">${tp.theory}</section>
+  <section id="th">${thHead(!!tp.easy)}<div class="box theory" id="thbody">${EASY&&tp.easy?tp.easy:tp.theory}</div></section>
   <section id="ex" hidden>${tp.ex.map((x,i)=>qHtml(x,k+'q'+i)).join('')}<div class="row"><a class="btn sec" href="#test" style="text-decoration:none">Zur Lernkontrolle →</a></div></section>
   <section id="wr" hidden>${tp.w.map((w,i)=>'<div class="box write"><h3>Auftrag '+(i+1)+'</h3><p>'+esc(w.q)+'</p><p style="font-size:.9rem;color:var(--muted)">Löse zuerst selbst im Übungsheft oder schreibe ins Feld. Vergleiche danach mit der Musterlösung.</p><textarea id="'+k+'w'+i+'" aria-label="Deine Antwort"></textarea><div class="row"><button class="btn sec" data-sol="'+k+'s'+i+'">Musterlösung zeigen</button></div><div class="sol" id="'+k+'s'+i+'" hidden>'+esc(w.a)+'</div></div>').join('')}</section>`;
   document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['th','ex','wr'].forEach(s=>$('#'+s).hidden=s!==b.dataset.tab)}));
@@ -526,7 +620,7 @@ function makeAB(){
 }
 function route(){
   let h=(location.hash||'').slice(1);if(!T[h]&&h!=='test'&&h!=='ab')h='lernziele';
-  nav(h);if(h==='lernziele')viewStart();else if(h==='test')viewTest();else if(h==='ab')viewAB();else viewTopic(h);
+  speakStop();nav(h);if(h==='lernziele')viewStart();else if(h==='test')viewTest();else if(h==='ab')viewAB();else viewTopic(h);bindTheory(h);
   $('#side').classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');window.scrollTo(0,0);
 }
 $('#menuBtn').addEventListener('click',()=>{const o=$('#side').classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',o)});
