@@ -178,6 +178,15 @@ svg text.tl{fill:var(--accent-ink)}
 [hidden]{display:none!important}
 svg .ln4{stroke:#b26a00;stroke-width:3;fill:none} svg text.ln4t{fill:#b26a00}
 .pane .theory{max-width:none}
+
+.langsw{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.langsw>span{font-weight:700;font-size:.9rem;color:var(--muted)}
+.langsw .btn{padding:6px 12px;font-size:.9rem}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:.88rem;font-weight:600;border:none;background:none;color:var(--muted);padding:6px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--band);color:var(--band-fg)}
+.seg button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 </style>
 </head>
 <body>
@@ -588,11 +597,98 @@ function viewStart(){
   document.querySelectorAll('.goal input').forEach(i=>i.addEventListener('change',()=>{done[i.dataset.g]=i.checked;save();const c=GOALS.filter(g=>done[g[0]]).length;$('#cnt').textContent=c;$('#bar').style.width=(c/GOALS.length*100)+'%'}));
 }
 let SECTAB={};
+/* ---------- Einfache Sprache und Vorlesen (gleich wie Lernseite Imperialismus) ---------- */
+let EASY=false;try{EASY=localStorage.getItem(LS+'-easy')==='1'}catch(e){}
+try{speechSynthesis.getVoices()}catch(e){}
+function thHead(has){
+  return '<div class="langsw">'+(has?'<span>Theorie:</span><div class="seg"><button type="button" data-lang="n" class="'+(EASY?'':'on')+'">Normal</button><button type="button" data-lang="e" class="'+(EASY?'on':'')+'">Einfache Sprache</button></div>':'')+('speechSynthesis' in window?'<button class="btn sec" id="speak" type="button">🔊 Vorlesen</button>':'')+'</div>';
+}
+/* Zeichen so umschreiben, dass die Sprachausgabe sie richtig vorliest */
+const UNIT={mm:'Milli',cm:'Zenti',dm:'Dezi',m:''};
+function sayFix(t){
+  return t
+    .replace(/(^|[^A-Za-zÄÖÜäöü])(mm|cm|dm|m)²/g,(a,p,u)=>p+(UNIT[u]?' Quadrat'+UNIT[u].toLowerCase()+'meter':' Quadratmeter'))
+    .replace(/(^|[^A-Za-zÄÖÜäöü])(mm|cm|dm|m)³/g,(a,p,u)=>p+(UNIT[u]?' Kubik'+UNIT[u].toLowerCase()+'meter':' Kubikmeter'))
+    .replace(/µm/g,' Mikrometer').replace(/\bkJ\b/g,'Kilojoule').replace(/\bkcal\b/g,'Kilokalorien')
+    .replace(/²/g,' hoch 2').replace(/³/g,' hoch 3').replace(/₁/g,' 1').replace(/₂/g,' 2')
+    .replace(/(\d)\s*\/\s*(\d)/g,'$1 durch $2')
+    .replace(/\s:\s/g,' geteilt durch ')
+    .replace(/[·×]/g,' mal ').replace(/≈/g,' ungefähr ').replace(/−/g,' minus ').replace(/=/g,' gleich ')
+    .replace(/→/g,', ').replace(/\|/g,' und ').replace(/π/g,' Pi ').replace(/%/g,' Prozent').replace(/\+/g,' plus ')
+    .replace(/\s+/g,' ');
+}
+function speakStop(){try{speechSynthesis.cancel()}catch(e){}const b=document.getElementById('speak');if(b)b.textContent='🔊 Vorlesen'}
+function speakToggle(el,btn){
+  if(speechSynthesis.speaking||speechSynthesis.pending){speakStop();return}
+  const c=el.cloneNode(true);c.querySelectorAll('.fr').forEach(f=>f.replaceWith(' '+f.children[0].textContent+' durch '+f.children[1].textContent+' '));c.querySelectorAll('svg,.cap,a.btn,script,style,.flow i').forEach(x=>x.remove());
+  c.querySelectorAll('h3,p,li,td,th,div.merk,div.formel,tr,.flow span,.fn2,.fo').forEach(x=>x.append(' . '));
+  const txt=sayFix(c.textContent).replace(/(\s\.){2,}/g,' .').replace(/«|»/g,'');
+  const parts=txt.match(/[^.!?:]+[.!?:]+|[^.!?:]+$/g)||[];
+  const vs=speechSynthesis.getVoices();const v=vs.find(x=>/de-CH/i.test(x.lang))||vs.find(x=>/^de/i.test(x.lang));
+  parts.map(t=>t.trim()).filter(t=>t.replace(/[.\s]/g,'').length).forEach((t,i,a)=>{const u=new SpeechSynthesisUtterance(t);u.lang=v?v.lang:'de-DE';if(v)u.voice=v;u.rate=.95;if(i===a.length-1)u.onend=speakStop;speechSynthesis.speak(u)});
+  btn.textContent='⏹ Stopp';
+}
+function bindTheory(h){
+  const body=$('#thbody');if(!body)return;
+  const sp=$('#speak');if(sp)sp.addEventListener('click',()=>speakToggle(body,sp));
+  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{speakStop();EASY=b.dataset.lang==='e';try{localStorage.setItem(LS+'-easy',EASY?'1':'0')}catch(e){}document.querySelectorAll('[data-lang]').forEach(x=>x.classList.toggle('on',x===b));body.innerHTML=thSrc(h,EASY)}));
+}
+/* Vorlesen stoppen, wenn man das Register wechselt */
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.tabs button,[data-go]'))speakStop()},true);
+window.addEventListener('pagehide',speakStop);
+/* Theorie in einfacher Sprache: kürzere Sätze, nur das Wichtigste */
+S.s1.easy=()=>`<p>Eine Gerade durch den Nullpunkt (0|0) heisst <b>Ursprungsgerade</b>. Ihre Gleichung ist:</p><div class="formel">y = m · x</div>
+<div class="merk"><b>m ist die Steigung.</b> m positiv: Die Gerade steigt. m negativ: Die Gerade fällt.</div>
+<p><b>Tipp:</b> Schreibe m als Bruch. Die <b>untere Zahl</b> sagt: so weit nach rechts. Die <b>obere Zahl</b> sagt: so weit nach oben (+) oder nach unten (−).</p>
+<ul><li>y = 2x: m = ${fr(2,1)} → 1 nach rechts, 2 nach oben</li><li>y = −1,5x: m = −${fr(3,2)} → 2 nach rechts, 3 nach unten</li></ul>
+<div class="fig">${KS({xmin:-4,xmax:6,ymin:-6,ymax:6,lines:[{m:2,q:0,label:'y = 2x'},{m:-1.5,q:0,label:'y = −1,5x',cls:'ln2'}],tris:[{x0:1,dx:1,m:2,q:0},{x0:2,dx:2,m:-1.5,q:0}],label:'Ursprungsgeraden y = 2x und y = −1,5x'})}</div>
+<p><b>So zeichnest du die Gerade:</b></p>
+<ol><li>Starte im Nullpunkt.</li><li>Zeichne das Steigungsdreieck.</li><li>Verbinde mit dem Lineal.</li></ol>
+<p><b>Gleichung finden:</b> Die Gerade geht durch P(4|2). Vom Nullpunkt aus: 4 nach rechts, 2 nach oben. Also m = ${fr(2,4)} = ${fr(1,2)} und <span class="eq">y = ${fr(1,2)}x</span>.</p>
+<div class="fig">${KS({xmin:-1,xmax:6,ymin:-1,ymax:4,lines:[{m:.5,q:0}],tri:{x0:0,dx:4,m:.5,q:0},pts:[[4,2,'P(4|2)']],label:'Ursprungsgerade durch P(4|2)'})}</div>`;
+
+S.s2.easy=()=>`<div class="formel">y = m · x + q</div>
+<div class="merk"><b>m</b> ist die Steigung. <b>q</b> sagt, wo die Gerade die y-Achse schneidet: im Punkt <b>(0|q)</b>.</div>
+<p>q schiebt die Gerade nach oben (+) oder nach unten (−). Geraden mit dem gleichen m sind <b>parallel</b>.</p>
+<div class="fig">${KS({lines:[{m:.5,q:0,label:'y = 0,5x',cls:'ln3'},{m:.5,q:2,label:'y = 0,5x + 2'},{m:.5,q:-3,label:'y = 0,5x − 3',cls:'ln2'}],pts:[[0,2,''],[0,-3,'']],label:'Parallele Geraden'})}</div>
+<p><b>So zeichnest du</b> <span class="eq">y = ${fr(3,4)}x − 2</span>:</p>
+<ol><li>Setze einen Punkt bei (0|−2) auf der y-Achse.</li><li>Zeichne das Steigungsdreieck: 4 nach rechts, 3 nach oben.</li><li>Verbinde die Punkte mit dem Lineal.</li></ol>
+<div class="fig">${KS({lines:[{m:.75,q:-2}],tri:{x0:0,dx:4,m:.75,q:-2},pts:[[0,-2,'(0|−2)']],label:'Beispiel y = 3/4 x − 2'})}</div>
+<p><b>Achtung Vorzeichen:</b> Bei y = 3x − 4 ist q = −4. Bei y = −x + 2 ist m = −1. Bei y = 5 ist m = 0. Die Gerade ist dann waagrecht.</p>`;
+
+S.s3.easy=()=>`<p>So findest du die Gleichung einer Geraden, die schon gezeichnet ist:</p>
+<ol><li><b>q ablesen:</b> Wo schneidet die Gerade die y-Achse?</li><li>Zeichne von dort ein <b>Steigungsdreieck</b>.</li><li>Schreibe <b>m als Bruch</b>: oben steht «nach oben oder unten», unten steht «nach rechts». Geht es nach unten, ist m negativ.</li><li>Setze m und q in y = m · x + q ein.</li></ol>
+<div class="fig">${KS({lines:[{m:-2/3,q:3}],tri:{x0:0,dx:3,m:-2/3,q:3},pts:[[0,3,'q = 3']],label:'Beispiel'})}</div>
+<p>q = 3. Dann 3 nach rechts und 2 nach unten. Also m = −${fr(2,3)} und <span class="eq">y = −${fr(2,3)}x + 3</span>.</p>
+<div class="merk">Kontrolliere mit einem anderen Punkt auf der Geraden.</div>`;
+
+S.s4.easy=()=>`<p>Eine <b>Wertetabelle</b> zeigt Punkte der Geraden: Zu jedem x gehört ein y.</p>
+<p><b>Von der Gleichung zur Tabelle:</b> Setze für x Zahlen ein und rechne y aus. Beispiel y = 2x + 1:</p>
+<div class="tblwrap"><table class="t tb"><tr><th>x</th><td>−2</td><td>−1</td><td>0</td><td>1</td><td>2</td></tr><tr><th>y</th><td>−3</td><td>−1</td><td>1</td><td>3</td><td>5</td></tr></table></div>
+<p><b>Von der Tabelle zur Geraden:</b> Jedes Paar ist ein Punkt (x|y). Zeichne die Punkte ein und verbinde sie.</p>
+<p><b>Von der Tabelle zur Gleichung:</b></p>
+<div class="merk"><b>q</b> ist der y-Wert bei x = 0. <b>m</b> ist: So viel wird y grösser, wenn x um 1 grösser wird.</div>
+<div class="tblwrap"><table class="t tb"><tr><th>x</th><td>0</td><td>1</td><td>2</td><td>3</td></tr><tr><th>y</th><td>4</td><td>7</td><td>10</td><td>13</td></tr></table></div>
+<p>q = 4. y wird immer um 3 grösser, also m = 3. Die Gleichung ist <span class="eq">y = 3x + 4</span>.</p>`;
+
+S.s5.easy=()=>`<p>Viele Situationen aus dem Alltag kann man mit einer Geraden beschreiben.</p>
+<div class="merk"><b>q</b> ist der Betrag am Anfang, zum Beispiel eine Grundgebühr. <b>m</b> ist der Betrag pro Stück, zum Beispiel pro km oder pro Stunde. Wird etwas weniger, ist m negativ.</div>
+<div class="tblwrap"><table class="t"><tr><th>Situation</th><th>Gleichung</th></tr>
+<tr><td>Taxi: 7 CHF am Anfang und 3 CHF pro km</td><td>y = 3x + 7</td></tr>
+<tr><td>Kerze: 24 cm hoch, wird pro Stunde 2 cm kürzer</td><td>y = −2x + 24</td></tr></table></div>
+<p><b>Zwei Angebote vergleichen:</b> Zeichne beide Geraden. Wo sie sich kreuzen, kosten beide gleich viel. Danach ist die flachere Gerade günstiger.</p>`;
+
+S.s6.easy=()=>`<div class="merk"><b>Absolut</b> heisst: eine Anzahl, zum Beispiel 15 Personen. <b>Relativ</b> heisst: ein Anteil, zum Beispiel 25 %.</div>
+<p>Mit <b>y = m · x</b> rechnest du vom Anteil zur Anzahl: Teil = Anteil · Ganzes.</p>
+<p><b>Beispiel:</b> 25 % machen mit, also y = 0,25 · x. Bei 80 Personen sind es 0,25 · 80 = 20 Personen.</p>
+<div class="fig">${KS({xmin:0,xmax:10,ymin:0,ymax:5,u:28,lines:[{m:.25,q:0,label:'25 %'},{m:.375,q:0,label:'37,5 %',cls:'ln2'}],label:'Anteile als Geraden'})}<div class="cap">x in Zehnern (1 = 10 SuS). Die steilere Gerade hat den grösseren Anteil.</div></div>`;
+function thSrc(h,e){const o=S[h];return e&&o.easy?o.easy():o.theory()}
+
 function viewSec(k){const s=S[k],gs=GOALS.filter(g=>g[2]===k);const i=ORDER.indexOf(k),nx=ORDER[i+1];
   $('#main').innerHTML=`<h2>Teil ${s.nr}: ${s.title}</h2>
   <div class="box goalbox"><h3>${gs.length>1?'Lernziele':'Lernziel'}</h3>${gs.map(([n,lv,,tx])=>'<div class="lzl"><span class="stars">'+lv+'</span> <b>'+n+'.</b> Ich kann '+esc(tx)+'</div>').join('')}</div>
   <div class="tabs" role="tablist"><button role="tab" data-tab="th">Theorie</button><button role="tab" data-tab="ex">Üben</button><button role="tab" data-tab="ab">Arbeitsblätter</button></div>
-  <div id="p_th" class="pane"><div class="box theory">${s.theory()}</div><div class="row"><button class="btn" data-go="ex">Jetzt üben →</button></div></div>
+  <div id="p_th" class="pane">${thHead(!!s.easy)}<div class="box theory" id="thbody">${EASY&&s.easy?s.easy():s.theory()}</div><div class="row"><button class="btn" data-go="ex">Jetzt üben →</button></div></div>
   <div id="p_ex" class="pane" hidden>
    <div class="blkhead"><div id="cnt2" class="hint" style="font-size:.95rem"></div><button class="btn" id="newset">↻ Neue Aufgaben</button></div>
    <div class="prog"><div id="bar2"></div></div>
@@ -732,7 +828,7 @@ function makeAB(){
 }
 function route(){
   let h=(location.hash||'').slice(1);const OLD={t0:'s1',t1:'s2',t2:'s4',t3:'s5',t4:'s6'};if(OLD[h]){history.replaceState(null,'','#'+OLD[h]);h=OLD[h]}if(!S[h]&&h!=='test'&&h!=='ab')h='lernziele';
-  nav(h);if(h==='lernziele')viewStart();else if(h==='test')viewTest();else if(h==='ab')viewAB();else viewSec(h);
+  speakStop();nav(h);if(h==='lernziele')viewStart();else if(h==='test')viewTest();else if(h==='ab')viewAB();else viewSec(h);bindTheory(h);
   $('#side').classList.remove('open');$('#menuBtn').setAttribute('aria-expanded','false');window.scrollTo(0,0);
 }
 $('#menuBtn').addEventListener('click',()=>{const o=$('#side').classList.toggle('open');$('#menuBtn').setAttribute('aria-expanded',o)});
