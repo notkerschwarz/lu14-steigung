@@ -626,7 +626,7 @@ function viewTest(){newTest();
 }
 
 /* ---------- Arbeitsblatt (PDF) ---------- */
-let AB_PRE=null;const ABMAP={s1:['draw0'],s2:['draw1'],s3:['read'],s4:['table','tab2eq'],s5:['sach']};
+let AB_PRE=null;const ABMAP={s1:['draw0'],s2:['draw1'],s3:['read'],s4:['table','tab2eq'],s5:['sach'],s6:['anteil']};
 function abOn(c){return AB_PRE&&ABMAP[AB_PRE]?ABMAP[AB_PRE].includes(c.k):c.on}
 const ABCAT=[
  {k:'draw0',l:'Ursprungsgeraden y = m · x zeichnen',on:true},
@@ -634,8 +634,10 @@ const ABCAT=[
  {k:'read',l:'Gleichung aus der Geraden bestimmen',on:true},
  {k:'table',l:'Wertetabelle ausfüllen',on:true},
  {k:'tab2eq',l:'Gleichung aus der Wertetabelle bestimmen',on:false},
- {k:'sach',l:'Sachaufgaben (Handy-Abo, Taxi, Kerze …)',on:false}
+ {k:'sach',l:'Sachaufgaben (Handy-Abo, Taxi, Kerze …)',on:false},
+ {k:'anteil',l:'Anteile in Prozent (Brücke zu LU 6)',on:false}
 ];
+function plain(h){return String(h).replace(/<span class="fr"><span>([^<]*)<\/span><span>([^<]*)<\/span><\/span>/g,'$1/$2').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()}
 function abTask(k){
   const m=mPick();let q=0;
   if(k==='draw0'){return{text:'Zeichne die Gerade '+eqTxt(m,0)+' und ein Steigungsdreieck.',ks:{lines:[]},sol:'Start (0|0), '+triText(m)+'.',solLine:[mVal(m),0]}}
@@ -645,7 +647,8 @@ function abTask(k){
     return{text:'Fülle die Wertetabelle für '+eqTxt(mm,q)+' aus.',table:{xs,ys,blank:true},sol:'y: '+ys.map(v=>F(v)).join(' | ')}}
   if(k==='tab2eq'){const mm=pick([[1,1],[2,1],[3,1],[-1,1],[-2,1],[1,2],[-1,2],[3,2]]);q=R(-4,4);const st=mm[1];const xs=[0,st,2*st,3*st];const ys=xs.map(x=>mVal(mm)*x+q);
     return{text:'Bestimme die Gleichung, die zu dieser Wertetabelle gehört.',table:{xs,ys,blank:false},sol:'q = '+F(q)+', m = '+mShow(mm)+' → '+eqTxt(mm,q),lines:2}}
-  if(k==='sach'){const g=GEN[pick(['handy','taxi','kerze','vergleich'])]();return{text:g.q,sol:F(g.a)+(g.u?' '+g.u:'')+' ('+g.e+')',lines:3}}
+  if(k==='sach'){const g=G[pick(['s5_handy','s5_taxi','s5_kerze','s5_vgl'])]();return{text:plain(g.q),sol:F(g.a)+(g.u?' '+g.u:'')+' ('+plain(g.e)+')',lines:3}}
+  if(k==='anteil'){const g=G[pick(['s6_abs','s6_rel','s6_back','s6_m'])]();return{text:plain(g.q),sol:F(g.a)+(g.u?' '+g.u:'')+' ('+plain(g.e)+')',lines:3}}
 }
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function viewAB(){
